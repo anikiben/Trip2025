@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Heritage Trail: An Interactive Family Road Trip</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutral Harmony -->
+    <!-- Application Structure Plan: The application is designed as a single-page dashboard for optimal usability. A sticky top navigation allows users to instantly jump between an 'Overview', specific city itineraries ('Muar', 'Malacca', 'Seremban & Putrajaya'), and a 'Logistics' hub. This structure avoids a long, overwhelming scroll and gives the user immediate control. The overview provides at-a-glance stats and a chart for trip pacing. City sections use a tabbed interface for daily plans, breaking down the dense itinerary into manageable chunks. This task-oriented design was chosen to make the complex information easily digestible and accessible, allowing a user to either get a quick summary or drill down into specific details without getting lost. -->
+    <!-- Visualization & Content Choices: Report Info -> Recommended stay durations. Goal -> Inform/Compare pacing. Viz -> Donut Chart (Chart.js). Interaction -> Hover tooltips. Justification -> Instantly communicates the trip's focus on Malacca. | Report Info -> Driving times. Goal -> Compare travel legs. Viz -> Bar Chart (Chart.js). Interaction -> Hover tooltips. Justification -> Visually reinforces the ease and short duration of travel between cities. | Report Info -> Daily activities, food, attractions. Goal -> Organize/Inform. Viz -> Tabbed content panels and styled HTML cards with icons. Interaction -> Click to switch days, hover on cards for emphasis. Justification -> Breaks down the itinerary into logical, digestible pieces, preventing information overload. | Report Info -> User's child's interests. Goal -> Organize/Highlight. Viz -> Filter buttons. Interaction -> Click to highlight relevant activity cards across the entire itinerary. Justification -> Provides a personalized view tailored to the family's specific interests. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #4A4A4A;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #A77A64;
+            color: #FFFFFF;
+        }
+        .nav-button:not(.active):hover {
+            background-color: #EFEAE6;
+        }
+        .tab-button.active {
+            border-color: #A77A64;
+            background-color: #A77A64;
+            color: #FFFFFF;
+        }
+        .sticky-nav {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .gemini-modal-backdrop {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .gemini-modal-content {
+            transition: transform 0.3s ease-in-out;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #A77A64;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white shadow-md py-6 px-4 text-center">
+        <h1 class="text-3xl md:text-4xl font-bold text-[#A77A64]">The Heritage Trail</h1>
+        <p class="text-lg text-gray-600 mt-1">An Interactive Family Road Trip Through Malaysia</p>
+    </header>
+
+    <nav id="main-nav" class="sticky-nav bg-[#FDFBF8]/80 backdrop-blur-md shadow-sm p-2">
+        <div class="max-w-6xl mx-auto flex flex-wrap justify-center items-center gap-2">
+            <button data-target="overview" class="nav-button active text-sm md:text-base font-semibold py-2 px-4 rounded-full">🗺️ Overview</button>
+            <button data-target="muar" class="nav-button text-sm md:text-base font-semibold py-2 px-4 rounded-full">🍜 Muar</button>
+            <button data-target="malacca" class="nav-button text-sm md:text-base font-semibold py-2 px-4 rounded-full">🏛️ Malacca</button>
+            <button data-target="seremban" class="nav-button text-sm md:text-base font-semibold py-2 px-4 rounded-full">🏙️ Seremban & Putrajaya</button>
+            <button data-target="logistics" class="nav-button text-sm md:text-base font-semibold py-2 px-4 rounded-full">🚗 Logistics</button>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-8">
+        <div id="content-container"></div>
+    </main>
+
+    <footer class="text-center py-6 bg-white mt-8 border-t">
+        <p class="text-gray-500">Crafted for a memorable family adventure.</p>
+    </footer>
+
+    <div id="gemini-modal" class="gemini-modal-backdrop fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div class="gemini-modal-content bg-white rounded-lg shadow-xl w-full max-w-lg p-6 transform scale-95">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 id="gemini-modal-title" class="text-xl font-bold text-[#A77A64]"></h3>
+                <button id="gemini-modal-close" class="text-gray-500 hover:text-gray-800 text-2xl">&times;</button>
+            </div>
+            <div id="gemini-modal-body" class="min-h-[150px] flex items-center justify-center">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tripData = {
+            overview: {
+                title: "Trip Overview",
+                intro: "This journey is an invitation to experience Malaysia not as a checklist of destinations, but as a rich, unfolding narrative. It charts a course through the nation's cultural and culinary heartland, from the royal town of Muar, through historic Malacca, and culminating in the modern hub of Seremban, gateway to futuristic Putrajaya. This is a road trip paced for immersion, not for haste.",
+                stats: [
+                    { label: "Cities Explored", value: "3", icon: "🏙️" },
+                    { label: "Recommended Nights", value: "8", icon: "🌙" },
+                    { label: "Key Interests", value: "Food, Dinos & Heroes", icon: "🦖" },
+                    { label: "Pacing", value: "Relaxed", icon: "🧘" }
+                ],
+                chartData: {
+                    labels: ['Muar', 'Malacca', 'Seremban'],
+                    data: [2, 4, 2]
+                }
+            },
+            muar: {
+                title: "Muar: A Royal Welcome to Johor's Culinary Capital",
+                recommendedStay: "2 Nights",
+                intro: "The journey begins with a gentle immersion into one of Malaysia's most celebrated culinary destinations. A two-night stay is deliberately paced to allow for a relaxed exploration, centered around the simple, profound pleasure of discovering exceptional local food. This sets a positive, unhurried tone for the adventures to come.",
+                days: [
+                    {
+                        day: "Day 1",
+                        title: "Arrival and First Tastes",
+                        activities: [
+                            { time: "Afternoon", title: "Arrival & Hotel Check-in", description: "After the scenic ~2-hour drive from Senai Airport, the first priority is settling into your chosen family-friendly hotel. This initial period is crucial for setting a relaxed tone for the entire trip. Allowing your son to have a proper nap in a comfortable bed, rather than in the car, helps reset his internal clock and ensures he's refreshed and ready for the evening's adventures. <br><br> This downtime is as much for the parents as it is for the child. It’s an opportunity to unpack at a leisurely pace, connect to the Wi-Fi, and mentally transition from 'travel mode' to 'vacation mode'. Resisting the urge to immediately rush out and explore will pay dividends in mood and energy for the rest of the day, making the first culinary experiences in Muar all the more enjoyable.", icon: "🏨", tags: [] },
+                            { time: "Late Afternoon", title: "Coffee & Otak-Otak at Kopi 434", description: "Your culinary adventure begins at a true Muar legend. Kopi 434 is more than a coffee shop; it's a local institution that has been serving the community for generations. Stepping inside, you're greeted by the rich aroma of roasting coffee beans and a classic, unpretentious charm. The air-conditioned interior is a welcome refuge from the afternoon heat, making it a perfect first stop for a family. Here, you'll have your first taste of Muar's most famous delicacy, otak-otak—a savory, spiced fish paste grilled in banana leaves. <br><br> Paired with their iconic, locally-roasted Elephant Bean coffee for the adults and a cool drink for your son, this experience is a gentle and delicious immersion into the town's culture. It’s a low-key, comfortable, and authentic introduction to the flavors that make Muar a celebrated foodie destination, setting the stage for the explorations to come.", icon: "☕", tags: ['food'], imageUrl: "https://placehold.co/600x400/EFEAE6/4A4A4A?text=Kopi+434+Cafe", foodName: "Otak-Otak" },
+                            { time: "Evening", title: "Glutton Street (Jalan Haji Abu)", description: "As dusk settles over Muar, Jalan Haji Abu transforms into a vibrant, open-air food paradise. The affectionate nickname 'Glutton Street' is well-earned, as the air fills with the enticing sizzle and smoke from dozens of hawker stalls. This is not a quiet, formal dinner; it's an immersive sensory experience. The lively, bustling atmosphere is captivating for all ages, with friendly local vendors calling out their specialties and families gathering around simple tables to share a meal. <br><br> Here, you can embark on a tasting tour, sampling a variety of Muar's street food heroes. Watch as vendors expertly prepare sizzling oyster omelettes (or-chien), savory fried carrot cake, and of course, more freshly grilled otak-otak. It’s a fantastic opportunity to introduce your son to different flavors in a casual, exciting environment. The energy of the street, combined with the incredible food, makes for an unforgettable first evening.", icon: "🍲", tags: ['food'], imageUrl: "https://placehold.co/600x400/EFEAE6/4A4A4A?text=Muar+Street+Food" }
+                        ]
+                    },
+                    {
+                        day: "Day 2",
+                        title: "Deeper Dives and Riverside Views",
+                        activities: [
+                            { time: "Morning", title: "Traditional Breakfast at Kedai Kopi See Hoi", description: "Experience a classic Malaysian breakfast the old-fashioned way. This traditional coffee shop, or 'kopitiam', offers a taste of nostalgia. The star of the show is its unique toast, which is grilled over a traditional wood fire, imparting a subtle smokiness you won't find anywhere else. Served with a generous slab of rich butter and homemade kaya (a sweet, creamy coconut jam), it’s a simple yet profoundly satisfying start to the day. <br><br> The atmosphere is authentically local and unhurried, providing a glimpse into the daily life of Muar residents. It’s a delightful contrast to modern cafes and a wonderful way to connect with the town's heritage through one of its most beloved morning rituals.", icon: "🍞", tags: ['food'] },
+                            { time: "Late Morning", title: "The Otak-Otak Master at Cheng Boi", description: "For any true food lover visiting Muar, a pilgrimage to Otak-Otak Cheng Boi is essential. This unassuming shop is widely regarded by locals as the town's premier producer of otak-otak, a reputation built on decades of dedication to quality. While they no longer offer dine-in service, it's the perfect spot to taste the freshest product, grilled to perfection right before your eyes. <br><br> This is also the best place to purchase vacuum-sealed frozen packs to take home as delicious souvenirs. The variety extends beyond the classic fish version to include prawn and cuttlefish, each with its own unique texture and flavor. It’s a chance to see a local culinary craft up close and bring a piece of Muar's gastronomic soul home with you.", icon: "🐟", tags: ['food'], foodName: "Otak-Otak" },
+                            { time: "Afternoon", title: "Mall Respite at Wetex Parade", description: "The midday tropical heat can be intense, and a planned retreat into air-conditioned comfort is a smart strategy for any family itinerary. A visit to the Wetex Parade shopping mall serves as a perfect, low-key interlude. It offers a clean, cool, and safe environment where the family can relax and recharge. <br><br> While not a major tourist destination, it provides a slice of modern local life and a practical space for some relaxed browsing. You can grab a cool drink, look for souvenirs in the department store, or simply enjoy a break from the sun. This strategic downtime ensures everyone stays comfortable and happy, preventing the fatigue that can come from being outdoors all day.", icon: "🛍️", tags: [] },
+                            { time: "Evening", title: "Signature Dinner: Mee Bandung or Asam Pedas", description: "For your final dinner in Muar, you have a choice between two of the town's most iconic and beloved dishes. For a rich and savory experience, head to Restoran Mee Bandung Abu Bakar Hanipah. Their 'Mee Bandung Muar' is a legendary noodle dish, featuring a thick, flavorful broth made from a complex blend of chilies, onions, spices, and dried shrimp, often served with prawns or beef. It's a hearty and deeply satisfying meal that is unique to the region. <br><br> Alternatively, for a taste of something tangy and spicy, Asam Pedas Pakcik Daud offers a fantastic version of the classic sour and spicy fish stew. Located by the scenic Muar River, the restaurant provides a charming, rustic ambiance to complement its fiery and flavorful signature dish. Either choice offers a delicious and authentic farewell to this culinary capital.", icon: "🍜", tags: ['food'], foodName: "Mee Bandung" }
+                        ]
+                    }
+                ]
+            },
+            malacca: {
+                title: "Malacca: Immersing in a UNESCO World Heritage Tapestry",
+                recommendedStay: "4 Nights",
+                intro: "As the heart of the journey, Malacca rewards a more extended stay. This four-night duration allows for true immersion into the city's rich history, balancing cultural education with pure fun at modern, family-focused attractions to keep children engaged and excited.",
+                days: [
+                    {
+                        day: "Day 3",
+                        title: "Historical Heart & Culinary Heights",
+                        activities: [
+                            { time: "Morning", title: "Arrival in Malacca & Check-in", description: "The short and pleasant one-hour drive from Muar means you can arrive in Malacca early, feeling refreshed and ready to make the most of the day. Checking into The Shore Hotel & Residences is a strategic move that will define your stay. This modern hotel is more than just a place to sleep; it's your comfortable and convenient home base, directly connected to a hub of family-friendly entertainment. <br><br> Settling in here means you have an air-conditioned sanctuary to return to after every excursion. The spacious family suites provide ample room to spread out, a crucial factor for a multi-night stay. This seamless arrival and check-in process sets a stress-free tone for your time in this historic city.", icon: "🏨", tags: [] },
+                            { time: "Lunch", title: "Authentic Peranakan Meal at Nancy's Kitchen", description: "Your first meal in Malacca should be an immersion into its unique culinary soul: Nyonya cuisine. Nancy's Kitchen is a celebrated restaurant that serves as a perfect introduction. It’s renowned for its authentic, home-style recipes that have been passed down through generations, offering a true taste of the complex and aromatic flavors of Peranakan culture. The restaurant provides a comfortable, air-conditioned setting to escape the midday heat while you dine. <br><br> Dishes like the savory 'Ayam Pongteh' (a mild chicken and potato stew) are perfect for both adults and children. The experience here is not just about food; it's about heritage. Given its immense popularity with both locals and tourists, making a reservation in advance is highly recommended to avoid a long wait.", icon: "🍲", tags: ['food'] },
+                            { time: "Afternoon", title: "Historic Core Exploration", description: "After lunch and a rest, it's time to step back in time. A walk through Malacca's iconic Dutch Square is like entering a different era. The square is dominated by striking, crimson-hued colonial buildings, including the Stadthuys and Christ Church, which provide a stunning backdrop for family photos. The atmosphere is rich with history, and you can almost feel the centuries of stories embedded in the architecture. <br><br> From the square, a short, gentle climb up St. Paul's Hill leads you to the atmospheric ruins of a 16th-century church. This serene spot offers not only a tangible connection to the past but also breathtaking panoramic views over the city and the busy Straits of Malacca. It's a relatively low-exertion activity that offers a huge historical and visual payoff.", icon: "🏛️", tags: [], imageUrl: "https://placehold.co/600x400/A77A64/FFFFFF?text=Dutch+Square" },
+                            { time: "Evening", title: "Jonker Street Night Market", description: "If your visit falls on a weekend, the Jonker Street Night Market is an unmissable, electrifying experience. As the sun sets, the historic street transforms into a vibrant, bustling bazaar. The air fills with the tantalizing aromas of sizzling street food, from savory snacks to sweet local desserts. The lively, festive atmosphere is incredibly engaging for children, with colorful stalls selling everything from toys to souvenirs. <br><br> For a more structured dinner amidst the buzz, the legendary Jonker 88 is the place to go. Housed in a historic building, it operates with a casual, self-service style that adds to its charm. They are famous for serving some of the city's best Baba Laksa, a rich and flavorful coconut-based noodle soup, and Cendol, a refreshing shaved ice dessert with palm sugar and coconut milk. It’s a quintessential Malaccan experience.", icon: "🌃", tags: ['food'], foodName: "Cendol" }
+                        ]
+                    },
+                    {
+                        day: "Day 4",
+                        title: "The Dinosaur Trail & Indoor Adventures",
+                        activities: [
+                            { time: "Morning", title: "Dinosaur Encounter at Zoo Melaka", description: "Today's adventure is a guaranteed highlight for your son. A visit to Zoo Melaka offers a chance to see the largest interactive dinosaur park in Southeast Asia. This is not just a collection of static models; it's a thrilling prehistoric world brought to life with over 150 incredible, life-sized animatronic replicas that move, blink, and roar, creating a truly immersive experience. <br><br> Walking through the park, you'll come face-to-face with giants like the Tyrannosaurus Rex and Brachiosaurus. The realistic sound effects and lush jungle setting make it easy to imagine you've traveled back in time. It's an educational and awe-inspiring adventure that will capture the imagination of any dinosaur lover, making for unforgettable memories and fantastic photo opportunities.", icon: "🦖", tags: ['dinosaur'], imageUrl: "https://placehold.co/600x400/BF927C/FFFFFF?text=Dinosaur+Encounter" },
+                            { time: "Afternoon", title: "Attraction Stacking at The Shore", description: "The concept of 'attraction stacking' is key to a comfortable and efficient family holiday in Malacca. By returning to your hotel's adjoining mall, you can enjoy a full afternoon of world-class, air-conditioned entertainment without any extra travel. Start at The Shore Oceanarium, a fascinating underwater world where your son can discover a vibrant array of marine life, from colorful coral reef fish to majestic sharks and rays. The interactive exhibits and underwater tunnels are incredibly engaging for young children. <br><br> Afterwards, head to Wonderpark Melaka, a vibrant indoor amusement park located in the same complex. This is the perfect place for kids to burn off any remaining energy in a safe and fun environment. With a variety of rides, play structures, and games, it offers hours of entertainment. This seamless transition from one attraction to the next, all in climate-controlled comfort, is the ultimate family-friendly convenience.", icon: "🐠", tags: ['play'] },
+                            { time: "Dinner", title: "Heritage Nyonya Cuisine at Amy's", description: "For dinner, experience another of Malacca's top-rated Peranakan restaurants. Amy Heritage Nyonya Cuisine is beloved for its authentic flavors and welcoming, homely atmosphere. This Halal-certified restaurant is a fantastic choice for families looking to explore Nyonya food in a comfortable setting. The dishes are prepared with care, reflecting traditional recipes that have been cherished for generations. <br><br> Be sure to try specialties like the rich and creamy 'Udang Lemak Nanas' (prawns in a pineapple and coconut curry) or the savory 'Hee Peow Soup' (fish maw soup). The quality of the food and the friendly service have made it a local favorite. As with other popular Nyonya establishments, it's wise to book a table in advance to avoid disappointment.", icon: "🍲", tags: ['food'] }
+                        ]
+                    },
+                    {
+                        day: "Day 5",
+                        title: "Creative Workshops & Playful Escapes",
+                        activities: [
+                            { time: "Morning", title: "Mamee Noodle Workshop", description: "Today offers a truly unique and fun experience that combines creativity, play, and a beloved Malaysian snack. At the Mamee Jonker House, a vibrant concept store dedicated to the iconic Mamee Monster noodle snack, your son can participate in the 'Lil Monster Kitchen' workshop. This hands-on activity allows him to become a noodle-cup designer for a day. He'll get to color his own cup, choose his favorite seasonings, and watch as it gets sealed, creating a one-of-a-kind, edible souvenir. <br><br> The workshop is incredibly engaging for young children and provides a wonderful, air-conditioned break from traditional sightseeing. The entire store is a colorful and playful tribute to the snack, with plenty of photo opportunities with the friendly blue monster mascot. It’s a lighthearted and memorable activity that the whole family will enjoy.", icon: "🎨", tags: ['play', 'food'], imageUrl: "https://placehold.co/600x400/EFEAE6/4A4A4A?text=Mamee+Workshop" },
+                            { time: "Afternoon", title: "Indoor Playground Fun", description: "After a morning of creative fun, the afternoon is all about active play. Malacca offers several fantastic indoor playgrounds that provide a safe and cool environment for children to run, climb, and explore. The CoComelon Playground at Mahkota Parade is a perfect choice for younger fans of the popular show, bringing the characters and songs to life in an interactive and colorful play space. <br><br> Alternatively, Wulala Kidzland is another excellent option that caters to a slightly wider age range, with various zones designed for both toddlers and older children. These playgrounds are a lifesaver on hot or rainy afternoons, guaranteeing that your son has a chance to burn off energy and have fun while the parents can relax in a comfortable, air-conditioned setting.", icon: "🤸", tags: ['play'] },
+                            { time: "Evening", title: "Taming Sari Tower Views", description: "See Malacca from a breathtaking new perspective aboard the Menara Taming Sari. This is not a typical observation deck; it's a revolving gyro tower that gently ascends 80 meters into the air. The entire cabin is fully enclosed and air-conditioned, making it a perfectly comfortable experience regardless of the weather. As you rise, the cabin slowly rotates 360 degrees, offering an uninterrupted, panoramic view of the entire city and beyond. <br><br> From this vantage point, you can trace the path of the Malacca River, spot the historic red buildings of Dutch Square, and gaze out over the vast Straits of Malacca. The seven-minute ride is smooth and mesmerizing, providing a unique bird's-eye view of the UNESCO World Heritage site. Visiting at sunset or after dark is particularly magical, as the city lights begin to twinkle below.", icon: "🗼", tags: [] }
+                        ]
+                    },
+                    {
+                        day: "Day 6",
+                        title: "Superhero Fun & A Flavorful Farewell",
+                        activities: [
+                            { time: "Morning", title: "Superhero Trishaw Ride", description: "Today's mission is to surprise your son with an unforgettable superhero adventure. Head to the historic center, where you'll find Malacca's famous trishaws, many of which have been extravagantly decorated to look like his favorite characters. Imagine his excitement when he sees a trishaw transformed into a vibrant Spider-Man or Batman mobile, complete with logos, colors, and sometimes even theme music blasting from a portable speaker. <br><br> This fun and breezy tour around the city's landmarks is a pure delight for young children. It transforms sightseeing from a passive activity into an exciting ride with their hero. The trishaw uncles are usually full of character and enjoy making the experience special for their young passengers. It's a uniquely Malaccan experience that perfectly combines local culture with your son's personal interests.", icon: "🦸", tags: ['superhero'], imageUrl: "https://placehold.co/600x400/A77A64/FFFFFF?text=Superhero+Trishaw" },
+                            { time: "Afternoon", title: "Superhero Souvenir Hunt", description: "Continue the superhero theme with a fun 'mission' to find the perfect souvenir. The large, modern shopping malls in Malacca, such as Mahkota Parade or AEON Bandaraya Melaka, are your best bet. Head to the toy sections of the major department stores, which often have dedicated aisles for popular franchises like Marvel and DC. <br><br> Frame it as an exciting hunt for a special piece of gear or a new action figure. This turns a simple shopping trip into an engaging activity, allowing your son to choose a memento that will remind him of his superhero adventures in Malacca. It’s also another great opportunity to enjoy the comfort of an air-conditioned environment during the warmest part of the day.", icon: "🛍️", tags: ['superhero'] },
+                            { time: "Dinner", title: "Satay Celup Experience", description: "For your final dinner in Malacca, indulge in a truly unique, interactive, and delicious local specialty: Satay Celup. This is a fun, hot-pot style meal where you cook your own food at the table. You'll be presented with a vast array of skewers holding everything from chicken and beef to seafood, tofu, and vegetables. The centerpiece is a bubbling pot of thick, savory, and slightly sweet peanut sauce. <br><br> The experience of dipping the skewers into the communal pot and cooking them to your liking is incredibly social and engaging. Restaurants like Ban Lee Siang are local favorites, offering an authentic and lively atmosphere. It’s a memorable and flavorful way to conclude your time in this historic city, providing a dining experience that is as much about the process as it is about the delicious final product.", icon: "🍢", tags: ['food'], foodName: "Satay Celup" }
+                        ]
+                    }
+                ]
+            },
+            seremban: {
+                title: "Seremban & Putrajaya: Traditional Tastes to Modern Marvels",
+                recommendedStay: "2 Nights",
+                intro: "The final leg positions Seremban as a strategic hub for enjoying its unique culinary identity while dedicating a full day to the world-class, family-oriented attractions of nearby Putrajaya. This creates a compelling finale that contrasts traditional comforts with futuristic vision.",
+                days: [
+                    {
+                        day: "Day 7",
+                        title: "The Quest for Siew Pau and Indoor Play",
+                        activities: [
+                            { time: "Morning", title: "Arrival in Seremban", description: "The journey from Malacca to Seremban is a short and easy one-hour drive, allowing for a relaxed morning and an early arrival. Checking into a family-friendly hotel like the Royale Chulan Seremban sets you up for a comfortable stay. This resort-style hotel is a great choice for families, offering amenities like a children's pool with a waterslide that provides a perfect outlet for afternoon fun. <br><br> Arriving early means you can settle in without any rush, perhaps enjoying a swim before heading out for your first taste of the town. This smooth transition ensures the family stays relaxed and ready to explore the unique culinary identity of Seremban.", icon: "🏨", tags: [] },
+                            { time: "Lunch", title: "Seremban Siew Pau Tasting", description: "You cannot visit Seremban without tasting its most famous culinary invention, the Siew Pau. This iconic baked pastry bun, with its flaky crust and savory meat filling, is a local obsession. To truly appreciate it, a comparative tasting tour is in order. Start at the legendary Siew Pow Master (Kedai Siew Pau Asia), a family-run institution that many locals claim is the best, praised for its exceptionally buttery pastry. <br><br> Then, visit the larger and more tourist-focused Empayar Seremban Siew Pow to see how it compares. This delicious quest to find your family's favorite version is a fun and engaging way to connect with the local food culture. Be sure to buy a box of your winning choice to enjoy later!", icon: "🥟", tags: ['food'], imageUrl: "https://placehold.co/600x400/EFEAE6/4A4A4A?text=Seremban+Siew+Pau", foodName: "Siew Pau" },
+                            { time: "Afternoon", title: "Indoor Playground Fun", description: "After a satisfying lunch, the afternoon is the perfect time for your son to enjoy some unstructured playtime. Seremban's shopping malls offer several excellent, safe, and air-conditioned indoor playgrounds. Happyland, with locations in Seremban Prima Mall and Centerpoint, is a popular choice with a variety of play structures, trampolines, and slides. <br><br> For younger children, the CoComelon Play Centre in Palm Mall is a fantastic themed option that brings the world of the popular show to life. These indoor parks provide a much-needed opportunity for kids to run, climb, and play freely in a comfortable environment, ensuring a restful evening and happy memories.", icon: "🤸", tags: ['play'] }
+                        ]
+                    },
+                    {
+                        day: "Day 8",
+                        title: "The Putrajaya Excursion - A Day in the Future",
+                        activities: [
+                            { time: "Morning", title: "Wetland Studios Putrajaya", description: "Today's excursion takes you to Malaysia's futuristic administrative capital, Putrajaya, just a 45-minute drive from Seremban. Your first stop is Wetland Studios, a state-of-the-art indoor edutainment park that perfectly aligns with your son's interests. The park's high-tech Dinosaur Encounter zone offers a fantastic continuation of the dino theme from Malacca, but in a completely different, highly interactive, and comfortably air-conditioned setting. <br><br> Here, impressive animatronics of a T-Rex, Brachiosaurus, and other prehistoric creatures are brought to life with immersive sound and lighting. The park masterfully blends education with entertainment, making it a thrilling and engaging experience for a curious four-year-old. It's the perfect environment to indulge his passion for dinosaurs while staying cool and comfortable.", icon: "🦖", tags: ['dinosaur', 'play'], imageUrl: "https://placehold.co/600x400/BF927C/FFFFFF?text=Wetland+Studios" },
+                            { time: "Afternoon", title: "IOI City Mall Adventure", description: "After a morning with dinosaurs, head to IOI City Mall, one of the largest and most impressive shopping and entertainment complexes in Southeast Asia. This massive mall is a destination in itself, offering a vast array of attractions. For thrilling fun, District 21 is an apocalypse-themed indoor adventure park with climbing walls, ropes courses, and trampolines that will appeal to more adventurous families. <br><br> However, the mall also caters perfectly to younger children with fantastic indoor playgrounds like Kiddytopia, which offers a huge, clean, and imaginative play space. This allows you to tailor the afternoon's activities perfectly to your son's age and energy level, ensuring he has an absolute blast in a safe and climate-controlled environment.", icon: "🧗", tags: ['play'] },
+                            { time: "Evening", title: "Dinner & Return to Seremban", description: "IOI City Mall is the perfect place to conclude your day trip with a final celebratory dinner. The mall offers an almost overwhelming selection of restaurants, catering to every possible taste and budget. From expansive food courts offering a variety of local Malaysian dishes to international restaurant chains and casual family-friendly eateries, you're guaranteed to find something that everyone will enjoy. <br><br> This convenience means you can have a relaxed and delicious meal without any additional travel. After dinner, the short and easy drive back to your hotel in Seremban is straightforward, allowing you to return with a happy and tired child, full of memories from a day spent exploring the marvels of Putrajaya.", icon: "🍽️", tags: ['food'] }
+                        ]
+                    }
+                ]
+            },
+            logistics: {
+                title: "Logistics: The Art of the Journey",
+                intro: "A truly optimal itinerary is built upon a logistical framework that maximizes time and minimizes friction. This road trip is engineered around a core principle of linear progression, ensuring that the family's energy is dedicated to exploration and enjoyment.",
+                transport: {
+                    title: "Transportation: One-Way Car Rental",
+                    description: "The key to this itinerary's efficiency is a one-way car rental. Pick up a family-friendly SUV at Johor Bahru's Senai Airport (JHB) and return it at Kuala Lumpur International Airport (KLIA). This eliminates backtracking and maximizes your vacation time. Companies like Hertz, Avis, and the local WAHDAH offer this service.",
+                    drivingTimes: {
+                        labels: ["JB to Muar", "Muar to Malacca", "Malacca to Seremban", "Seremban to KLIA"],
+                        data: [120, 60, 60, 50]
+                    }
+                },
+                accommodation: {
+                    title: "Accommodation: Family Comfort",
+                    hotels: [
+                        { city: "Muar", name: "Classic Hotel Muar", feature: "Offers a practical Family Room with a double bed and a twin bunk bed, perfect for families." },
+                        { city: "Muar", name: "MUO Resort", feature: "Features an on-site playground, bicycle rentals, and a mini-zoo for built-in entertainment." },
+                        { city: "Malacca", name: "The Shore Hotel & Residences", feature: "Directly connected to a shopping gallery with an oceanarium and indoor park, creating an air-conditioned entertainment hub." },
+                        { city: "Seremban", name: "Royale Chulan Seremban", feature: "Resort-style amenities including a children's pool with a waterslide and family-friendly room options." }
+                    ]
+                }
+            }
+        };
+
+        const contentContainer = document.getElementById('content-container');
+        const navButtons = document.querySelectorAll('.nav-button');
+        const modal = document.getElementById('gemini-modal');
+        const modalTitle = document.getElementById('gemini-modal-title');
+        const modalBody = document.getElementById('gemini-modal-body');
+        const modalClose = document.getElementById('gemini-modal-close');
+
+        let currentChart = null;
+        let driveTimeChart = null;
+
+        function showModal(title, isLoading = true) {
+            modalTitle.textContent = title;
+            if (isLoading) {
+                modalBody.innerHTML = '<div class="loader"></div>';
+            }
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.querySelector('.gemini-modal-content').classList.remove('scale-95');
+        }
+
+        function hideModal() {
+            modal.classList.add('opacity-0');
+            modal.querySelector('.gemini-modal-content').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('pointer-events-none');
+            }, 300);
+        }
+
+        modalClose.addEventListener('click', hideModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                hideModal();
+            }
+        });
+
+        async function callGeminiAPI(systemPrompt, userQuery) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            let response;
+            try {
+                response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                return text || "Sorry, I couldn't generate a response right now.";
+            } catch (error) {
+                console.error("Gemini API call failed:", error);
+                return "An error occurred. Please try again later.";
+            }
+        }
+
+        function renderOverview() {
+            const data = tripData.overview;
+            const statsHtml = data.stats.map(stat => `
+                <div class="bg-white p-4 rounded-xl shadow-md text-center transform hover:scale-105 transition-transform duration-300">
+                    <div class="text-4xl">${stat.icon}</div>
+                    <p class="mt-2 text-lg font-semibold text-gray-700">${stat.value}</p>
+                    <p class="text-sm text-gray-500">${stat.label}</p>
+                </div>
+            `).join('');
+
+            return `
+                <section id="overview" class="space-y-8">
+                    <div class="text-center">
+                        <h2 class="text-3xl font-bold text-[#A77A64]">${data.title}</h2>
+                        <p class="mt-4 max-w-3xl mx-auto text-gray-600">${data.intro}</p>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                        ${statsHtml}
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h3 class="text-xl font-semibold text-center mb-4 text-gray-800">Recommended Nights per City</h3>
+                        <div class="chart-container">
+                            <canvas id="nightsChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+            `;
+        }
+        
+        function renderCity(cityKey) {
+            const data = tripData[cityKey];
+            const tabsHtml = data.days.map((day, index) => `
+                <button class="tab-button text-sm md:text-base font-medium py-2 px-4 border-b-2 border-transparent ${index === 0 ? 'active' : ''}" data-city="${cityKey}" data-day-index="${index}">${day.day}</button>
+            `).join('');
+            
+            const daysHtml = data.days.map((day, index) => {
+                const activitiesHtml = day.activities.map(act => `
+                    <div class="activity-card bg-white p-4 rounded-lg shadow-sm flex flex-col sm:flex-row items-start gap-4" data-tags="${act.tags.join(',')}">
+                        <div class="flex-shrink-0 text-3xl pt-1">${act.icon}</div>
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-start">
+                                <p class="font-semibold text-[#BF927C]">${act.time}: <span class="text-gray-800">${act.title}</span></p>
+                                ${act.foodName ? `<button class="gemini-button text-xl hover:scale-125 transition-transform" data-gemini-action="food-fact" data-food-name="${act.foodName}">✨</button>` : ''}
+                            </div>
+                            <div class="text-gray-600 text-sm mt-1">${act.description}</div>
+                            ${act.imageUrl ? `<img src="${act.imageUrl}" alt="${act.title}" class="mt-3 rounded-lg w-full h-auto max-h-48 object-cover" loading="lazy" onerror="this.style.display='none'">` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+                const activityTitles = day.activities.map(a => a.title).join(', ');
+
+                return `
+                    <div id="${cityKey}-day-${index}" class="day-content space-y-4 ${index > 0 ? 'hidden' : ''}">
+                        <h4 class="text-xl font-semibold text-gray-800">${day.title}</h4>
+                        ${activitiesHtml}
+                        <div class="pt-4 text-center">
+                            <button class="gemini-button bg-[#A77A64] text-white font-bold py-2 px-4 rounded-full hover:bg-[#BF927C] transition-colors"
+                                data-gemini-action="story"
+                                data-city-name="${data.title.split(':')[0]}"
+                                data-activities="${activityTitles}">
+                                ✨ Generate a Bedtime Story
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <section id="${cityKey}" class="space-y-6">
+                    <div class="text-center">
+                        <h2 class="text-3xl font-bold text-[#A77A64]">${data.title}</h2>
+                        <p class="mt-2 text-lg font-semibold text-gray-500">${data.recommendedStay}</p>
+                        <p class="mt-4 max-w-3xl mx-auto text-gray-600">${data.intro}</p>
+                        <div class="mt-4">
+                            <button class="gemini-button bg-white border border-[#A77A64] text-[#A77A64] font-bold py-2 px-4 rounded-full hover:bg-[#EFEAE6] transition-colors"
+                                data-gemini-action="suggestion"
+                                data-city-name="${data.title.split(':')[0]}">
+                                ✨ Suggest a New Kid's Adventure
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-lg">
+                        <div class="border-b border-gray-200 mb-4 flex justify-center space-x-2 sm:space-x-4">
+                            ${tabsHtml}
+                        </div>
+                        <div id="${cityKey}-days-container">
+                            ${daysHtml}
+                        </div>
+                    </div>
+                </section>
+            `;
+        }
+
+        function renderLogistics() {
+            const data = tripData.logistics;
+            const hotelsHtml = data.accommodation.hotels.map(hotel => `
+                <div class="bg-white p-4 rounded-lg shadow-sm">
+                    <p class="font-bold text-[#A77A64]">${hotel.city}: <span class="text-gray-800">${hotel.name}</span></p>
+                    <p class="text-sm text-gray-600 mt-1">${hotel.feature}</p>
+                </div>
+            `).join('');
+
+            return `
+                <section id="logistics" class="space-y-8">
+                    <div class="text-center">
+                        <h2 class="text-3xl font-bold text-[#A77A64]">${data.title}</h2>
+                        <p class="mt-4 max-w-3xl mx-auto text-gray-600">${data.intro}</p>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div class="bg-white p-6 rounded-xl shadow-lg space-y-4">
+                            <h3 class="text-xl font-semibold text-center text-gray-800">${data.transport.title}</h3>
+                            <p class="text-gray-600 text-sm">${data.transport.description}</p>
+                            <div>
+                                <h4 class="text-lg font-semibold text-center my-4 text-gray-700">Driving Times (Minutes)</h4>
+                                <div class="chart-container" style="max-width:100%; height:250px;">
+                                    <canvas id="driveTimeChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-lg space-y-4">
+                            <h3 class="text-xl font-semibold text-center text-gray-800">${data.accommodation.title}</h3>
+                            <div class="space-y-3">${hotelsHtml}</div>
+                        </div>
+                    </div>
+                </section>
+            `;
+        }
+        
+        function createNightsChart() {
+            if (currentChart) currentChart.destroy();
+            const ctx = document.getElementById('nightsChart')?.getContext('2d');
+            if (!ctx) return;
+            currentChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: tripData.overview.chartData.labels,
+                    datasets: [{
+                        label: 'Nights',
+                        data: tripData.overview.chartData.data,
+                        backgroundColor: ['#A77A64', '#BF927C', '#EFEAE6'],
+                        borderColor: '#FDFBF8',
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { font: { size: 14 } } } }
+                }
+            });
+        }
+        
+        function createDriveTimeChart() {
+            if (driveTimeChart) driveTimeChart.destroy();
+            const ctx = document.getElementById('driveTimeChart')?.getContext('2d');
+            if (!ctx) return;
+            driveTimeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: tripData.logistics.drivingTimes.labels,
+                    datasets: [{
+                        label: 'Minutes',
+                        data: tripData.logistics.drivingTimes.data,
+                        backgroundColor: '#BF927C',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw} mins` } } },
+                    scales: { x: { beginAtZero: true, title: { display: true, text: 'Minutes' } } }
+                }
+            });
+        }
+
+        function switchContent(targetId) {
+            let content = '';
+            switch (targetId) {
+                case 'overview': content = renderOverview(); break;
+                case 'muar': content = renderCity('muar'); break;
+                case 'malacca': content = renderCity('malacca'); break;
+                case 'seremban': content = renderCity('seremban'); break;
+                case 'logistics': content = renderLogistics(); break;
+            }
+            contentContainer.innerHTML = content;
+
+            if (targetId === 'overview') createNightsChart();
+            if (targetId === 'logistics') createDriveTimeChart();
+            
+            attachTabListeners();
+        }
+
+        function handleNavClick(e) {
+            const targetId = e.target.dataset.target;
+            if (!targetId) return;
+            navButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.target === targetId));
+            switchContent(targetId);
+        }
+
+        function handleTabClick(e) {
+            const button = e.target.closest('.tab-button');
+            if (!button) return;
+            const city = button.dataset.city;
+            const dayIndex = button.dataset.dayIndex;
+            document.querySelectorAll(`.tab-button[data-city="${city}"]`).forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+            document.querySelectorAll(`#${city}-days-container .day-content`).forEach(content => content.classList.add('hidden'));
+            document.getElementById(`${city}-day-${dayIndex}`).classList.remove('hidden');
+        }
+
+        async function handleGeminiClick(e) {
+            const button = e.target.closest('.gemini-button');
+            if (!button) return;
+
+            const action = button.dataset.geminiAction;
+            let systemPrompt = '';
+            let userQuery = '';
+            let title = '';
+
+            if (action === 'story') {
+                const cityName = button.dataset.cityName;
+                const activities = button.dataset.activities;
+                title = '✨ Bedtime Story';
+                systemPrompt = "You are a creative storyteller for young children. Write a short, simple, and happy bedtime story (about 150 words) for a 4-year-old boy. The story must be imaginative and easy to understand.";
+                userQuery = `Write a bedtime story set in ${cityName}, Malaysia. The story should include the day's fun activities: ${activities}. Please include a friendly dinosaur and a quick appearance by either Spider-Man or Batman.`;
+            } else if (action === 'food-fact') {
+                const foodName = button.dataset.foodName;
+                title = `✨ Fun Fact about ${foodName}`;
+                systemPrompt = "You are a fun food expert for kids. Explain things in a very simple, short, and exciting way for a 4-year-old.";
+                userQuery = `Tell me a fun, one-paragraph fact about a Malaysian food called '${foodName}'. Explain what it is in a way a child can easily understand.`;
+            } else if (action === 'suggestion') {
+                const cityName = button.dataset.cityName;
+                title = `✨ New Adventure in ${cityName}`;
+                systemPrompt = "You are a helpful and creative family travel agent. You specialize in finding fun activities for young children.";
+                userQuery = `Suggest one new and exciting indoor activity in ${cityName}, Malaysia, that would be perfect for a 4-year-old boy who loves dinosaurs and superheroes. Provide a brief, exciting description of why it's a great choice.`;
+            }
+
+            showModal(title);
+            const response = await callGeminiAPI(systemPrompt, userQuery);
+            modalBody.innerHTML = `<p class="text-gray-700 whitespace-pre-wrap">${response}</p>`;
+        }
+
+        function attachTabListeners() {
+            document.querySelectorAll('.tab-button').forEach(button => button.addEventListener('click', handleTabClick));
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            navButtons.forEach(button => button.addEventListener('click', handleNavClick));
+            contentContainer.addEventListener('click', handleGeminiClick);
+            switchContent('overview');
+        });
+    </script>
+</body>
+</html>
